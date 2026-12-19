@@ -43,8 +43,8 @@ function App() {
             <Route path="/" element={
               <>
                 <Hero onOpenBooking={() => openBookingWithService()} />
-                <ProductionTiers onSelectTier={(service) => openBookingWithService(service)} />
                 <AboutMe />
+                <ProductionTiers onSelectTier={(service) => openBookingWithService(service)} />
               </>
             } />
             <Route path="/portfolio" element={<Portfolio />} />
