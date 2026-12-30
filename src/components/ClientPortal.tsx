@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import {
   Eye,
@@ -14,6 +14,8 @@ import {
   MessageSquare,
   Play,
   FileText,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
@@ -77,9 +79,60 @@ export const ClientPortal: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
 
+  const [isFullscreenOverlay, setIsFullscreenOverlay] = useState(false);
+  const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
+  const playerContainerRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     fetchProject();
   }, [slug]);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsNativeFullscreen(Boolean(document.fullscreenElement));
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isFullscreenOverlay) {
+        setIsFullscreenOverlay(false);
+      }
+    };
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isFullscreenOverlay]);
+
+  useEffect(() => {
+    document.body.style.overflow = isFullscreenOverlay ? 'hidden' : '';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [isFullscreenOverlay]);
+
+  const handleToggleFullscreen = async () => {
+    if (isFullscreenOverlay) {
+      setIsFullscreenOverlay(false);
+      return;
+    }
+
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+      return;
+    }
+
+    try {
+      if (playerContainerRef.current?.requestFullscreen) {
+        await playerContainerRef.current.requestFullscreen();
+      } else {
+        setIsFullscreenOverlay(true);
+      }
+    } catch {
+      setIsFullscreenOverlay(true);
+    }
+  };
 
   const fetchProject = async () => {
     try {
@@ -240,6 +293,7 @@ export const ClientPortal: React.FC = () => {
   const ytEmbedUrl = !driveEmbedUrl && currentVideo?.url ? getYouTubeEmbedUrl(currentVideo.url) : null;
   const activeEmbedUrl = driveEmbedUrl || ytEmbedUrl;
 
+  const isExpanded = isFullscreenOverlay || isNativeFullscreen;
   const hasPrev = selectedVideoIndex > 0;
   const hasNext = selectedVideoIndex < videoList.length - 1;
 
@@ -287,31 +341,60 @@ export const ClientPortal: React.FC = () => {
           <div className={videoList.length > 1 ? 'lg:col-span-8' : 'w-full'}>
             {/* Sticky wrapper on mobile so player stays pinned while scrolling playlist */}
             <div className="sticky top-[68px] lg:static z-30 bg-black pb-3 lg:pb-0 -mx-4 px-4 sm:mx-0 sm:px-0">
-              <div className="relative w-full aspect-video bg-[#0A0A0A] rounded-lg overflow-hidden border border-zinc-800 shadow-2xl">
-                {activeEmbedUrl ? (
-                  <iframe
-                    key={activeEmbedUrl}
-                    src={activeEmbedUrl}
-                    title={currentVideo?.title || 'Client Video Preview'}
-                    allow="autoplay; fullscreen; picture-in-picture"
-                    allowFullScreen
-                    className="w-full h-full border-0"
-                  />
-                ) : currentVideo?.url ? (
-                  <video
-                    key={currentVideo.url}
-                    controls
-                    playsInline
-                    className="w-full h-full object-contain bg-black block"
+              <div
+                ref={playerContainerRef}
+                className={
+                  isFullscreenOverlay
+                    ? 'fixed inset-0 z-[9999] bg-black flex items-center justify-center p-2'
+                    : 'relative w-full aspect-video bg-[#0A0A0A] rounded-lg overflow-hidden border border-zinc-800 shadow-2xl'
+                }
+              >
+                <div className={isFullscreenOverlay ? 'relative w-full h-full flex items-center justify-center' : 'w-full h-full'}>
+                  {activeEmbedUrl ? (
+                    <iframe
+                      key={activeEmbedUrl}
+                      src={activeEmbedUrl}
+                      title={currentVideo?.title || 'Client Video Preview'}
+                      allow="autoplay; fullscreen; picture-in-picture"
+                      allowFullScreen
+                      className={isFullscreenOverlay ? 'w-full h-[85vh] border-0' : 'w-full h-full border-0'}
+                    />
+                  ) : currentVideo?.url ? (
+                    <video
+                      key={currentVideo.url}
+                      controls
+                      playsInline
+                      className="w-full h-full object-contain bg-black block"
+                    >
+                      <source src={currentVideo.url} type="video/mp4" />
+                      Your browser does not support playing this video directly.
+                    </video>
+                  ) : (
+                    <div className="flex items-center justify-center h-full text-zinc-500 text-sm p-8">
+                      No valid video stream URL available for this selection.
+                    </div>
+                  )}
+
+                  {/* Bottom-Left Fullscreen / Expand Button */}
+                  <button
+                    type="button"
+                    onClick={handleToggleFullscreen}
+                    title={isExpanded ? 'Exit Fullscreen' : 'Fullscreen'}
+                    className="absolute bottom-3 left-3 z-20 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded bg-black/80 hover:bg-sky-500 text-white hover:text-black border border-zinc-700 text-[11px] font-bold uppercase tracking-wider backdrop-blur-sm transition-colors cursor-pointer"
                   >
-                    <source src={currentVideo.url} type="video/mp4" />
-                    Your browser does not support playing this video directly.
-                  </video>
-                ) : (
-                  <div className="flex items-center justify-center h-full text-zinc-500 text-sm p-8">
-                    No valid video stream URL available for this selection.
-                  </div>
-                )}
+                    {isExpanded ? (
+                      <>
+                        <Minimize2 className="w-3.5 h-3.5" />
+                        <span>Exit</span>
+                      </>
+                    ) : (
+                      <>
+                        <Maximize2 className="w-3.5 h-3.5" />
+                        <span>Fullscreen</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
 
               {/* ONE-THUMB CONTROL BAR DIRECTLY UNDER PLAYER */}
@@ -400,7 +483,7 @@ export const ClientPortal: React.FC = () => {
               </div>
             </div>
 
-            {/* DIRECTOR NOTES (Desktop: under player, Mobile: below playlist via order or right here) */}
+            {/* DIRECTOR NOTES (Desktop: under player) */}
             {project.director_notes && (
               <div className="hidden lg:block mt-6 bg-[#0A0A0A] border border-zinc-800 rounded-lg p-5">
                 <div className="flex items-center gap-2 text-[11px] font-mono font-bold text-sky-400 uppercase tracking-widest mb-2">
