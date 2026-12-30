@@ -1,7 +1,24 @@
-import React, { useState, useEffect } from 'react';
-import { useParams } from 'react-router-dom';
-import { Eye, EyeOff, Lock } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
+import {
+  Eye,
+  EyeOff,
+  Lock,
+  Download,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+  Share2,
+  Check,
+  ExternalLink,
+  MessageSquare,
+  Play,
+  FileText,
+} from 'lucide-react';
 import { supabase } from '../lib/supabase';
+
+// Replace with your WhatsApp number in international format (no + or spaces), e.g. '2348012345678'
+const STUDIO_WHATSAPP_NUMBER = '2348082186448';
 
 interface VideoStream {
   title: string;
@@ -21,11 +38,8 @@ interface Project {
   director_notes?: string;
 }
 
-// Helper to extract Google Drive File ID from any Drive link format
 const getDriveEmbedUrl = (url: string): string | null => {
   if (!url || !url.includes('drive.google.com')) return null;
-
-  // Match /file/d/FILE_ID/ or id=FILE_ID
   const match = url.match(/\/d\/([a-zA-Z0-9_-]+)/) || url.match(/id=([a-zA-Z0-9_-]+)/);
   if (match && match[1]) {
     return `https://drive.google.com/file/d/${match[1]}/preview`;
@@ -33,15 +47,35 @@ const getDriveEmbedUrl = (url: string): string | null => {
   return null;
 };
 
+const getYouTubeEmbedUrl = (url: string): string | null => {
+  if (!url || (!url.includes('youtube.com') && !url.includes('youtu.be'))) return null;
+  if (url.includes('/embed/')) return url;
+  const match =
+    url.match(/[?&]v=([a-zA-Z0-9_-]{11})/) ||
+    url.match(/youtu\.be\/([a-zA-Z0-9_-]{11})/) ||
+    url.match(/youtube\.com\/live\/([a-zA-Z0-9_-]{11})/);
+  if (match && match[1]) {
+    return `https://www.youtube.com/embed/${match[1]}`;
+  }
+  return null;
+};
+
+const padIndex = (n: number) => String(n).padStart(2, '0');
+
 export const ClientPortal: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+
   const [project, setProject] = useState<Project | null>(null);
   const [inputPin, setInputPin] = useState('');
   const [showPin, setShowPin] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [loading, setLoading] = useState(true);
+
   const [selectedVideoIndex, setSelectedVideoIndex] = useState(0);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
 
   useEffect(() => {
     fetchProject();
@@ -58,6 +92,18 @@ export const ClientPortal: React.FC = () => {
 
       if (error) throw error;
       setProject(data);
+
+      // Restore unlock state for this session
+      if (slug && sessionStorage.getItem(`ts_unlocked_${slug}`) === 'true') {
+        setIsAuthenticated(true);
+      }
+
+      // Support deep-linking via ?v=4 (1-based index)
+      const vParam = parseInt(searchParams.get('v') || '', 10);
+      const listLen = Array.isArray(data?.videos) ? data.videos.length : 1;
+      if (!isNaN(vParam) && vParam >= 1 && vParam <= listLen) {
+        setSelectedVideoIndex(vParam - 1);
+      }
     } catch (err: any) {
       console.error('Error fetching project:', err.message);
     } finally {
@@ -68,73 +114,120 @@ export const ClientPortal: React.FC = () => {
   const handleUnlock = (e: React.FormEvent) => {
     e.preventDefault();
     const validPin = project?.pin || project?.passcode;
-    if (project && inputPin === validPin) {
+    if (project && inputPin.trim() === validPin) {
       setIsAuthenticated(true);
       setErrorMsg('');
+      if (slug) sessionStorage.setItem(`ts_unlocked_${slug}`, 'true');
     } else {
-      setErrorMsg('Invalid Access PIN');
+      setErrorMsg('Invalid Access PIN. Please check and try again.');
     }
+  };
+
+  const videoList: VideoStream[] = useMemo(() => {
+    if (!project) return [];
+    return Array.isArray(project.videos) && project.videos.length > 0
+      ? project.videos
+      : [{ title: 'Main Deliverable', url: project.video_url || '' }];
+  }, [project]);
+
+  const filteredVideos = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return videoList
+      .map((vid, originalIndex) => ({ ...vid, originalIndex }))
+      .filter((vid) => !q || (vid.title || '').toLowerCase().includes(q));
+  }, [videoList, searchQuery]);
+
+  const handleSelectVideo = (index: number) => {
+    setSelectedVideoIndex(index);
+    setSearchParams({ v: String(index + 1) }, { replace: true });
+  };
+
+  const handleCopyClipLink = (index: number, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    const shareUrl = `${window.location.origin}/client/${slug}?v=${index + 1}`;
+    navigator.clipboard.writeText(shareUrl);
+    setCopiedIndex(index);
+    setTimeout(() => setCopiedIndex(null), 2000);
   };
 
   if (loading) {
     return (
-      <div className="min-h-[80vh] flex items-center justify-center text-gray-500 pt-20">
-        Loading deliverable gallery...
+      <div className="min-h-[80vh] bg-black flex flex-col items-center justify-center text-zinc-500 pt-20 gap-3">
+        <div className="w-6 h-6 border-2 border-zinc-700 border-t-sky-500 rounded-full animate-spin" />
+        <span className="text-xs font-mono tracking-widest uppercase">Loading Screening Room...</span>
       </div>
     );
   }
 
   if (!project) {
     return (
-      <div className="min-h-[80vh] flex items-center justify-center text-red-400 pt-20">
-        Deliverable link not found.
+      <div className="min-h-[80vh] bg-black flex flex-col items-center justify-center text-center px-6 pt-20">
+        <p className="text-red-400 font-bold text-lg mb-2">Deliverable Portal Not Found</p>
+        <p className="text-zinc-500 text-sm max-w-md">
+          This link may have expired or been moved. Please reach out to Tonyshotit Studios for an updated link.
+        </p>
       </div>
     );
   }
 
-  // PIN LOCK SCREEN
+  // PIN LOCK SCREEN (With subtle darkened on-set background photo)
   if (!isAuthenticated) {
     return (
-      <div className="min-h-[80vh] flex items-center justify-center p-4 pt-28">
-        <div className="bg-gray-900 border border-gray-800 rounded-xl p-8 max-w-md w-full text-center shadow-2xl">
-          <div className="flex justify-center mb-4">
-            <div className="w-12 h-12 rounded-full bg-gray-800 border border-gray-700 flex items-center justify-center text-blue-500">
-              <Lock className="w-6 h-6 text-white" />
+      <div className="relative min-h-[88vh] flex items-center justify-center p-4 pt-24 overflow-hidden bg-black">
+        <img
+          src="/tony-on-set.jpg"
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none"
+        />
+        <div className="absolute inset-0 bg-black/80 pointer-events-none" />
+
+        <div className="relative z-10 bg-[#0A0A0A] border border-zinc-800 rounded-xl p-7 sm:p-9 max-w-md w-full text-center shadow-2xl">
+          <div className="flex justify-center mb-5">
+            <div className="bg-black border border-zinc-800 rounded-lg px-3.5 py-2 inline-flex items-center gap-2.5">
+              <img src="/tony_white.png" alt="Tonyshotit Studios" className="h-6 w-auto object-contain" />
+              <span className="h-4 w-px bg-zinc-800" />
+              <Lock className="w-3.5 h-3.5 text-sky-400" />
             </div>
           </div>
-          <h2 className="text-white text-xl font-bold mb-2 tracking-wider uppercase">
-            PAU ACCESS PORTAL
+
+          <p className="text-[10px] font-mono font-bold text-sky-400 tracking-[0.2em] uppercase mb-1.5">
+            {project.client_name}
+          </p>
+          <h2 className="text-white text-xl sm:text-2xl font-black mb-2 tracking-tight uppercase">
+            {project.project_title}
           </h2>
-          <p className="text-gray-400 text-xs mb-6 uppercase tracking-wider">
-            ENTER PIN TO ACCESS DELIVERABLES
+          <p className="text-zinc-400 text-xs mb-6">
+            Enter your private access PIN to view &amp; download deliverables
           </p>
 
           <form onSubmit={handleUnlock}>
             <div className="relative mb-4">
               <input
                 type={showPin ? 'text' : 'password'}
+                inputMode="numeric"
                 value={inputPin}
                 onChange={(e) => setInputPin(e.target.value)}
                 placeholder="• • • •"
-                className="w-full p-3 pr-12 bg-black border border-gray-800 rounded-lg text-white text-center tracking-[0.4em] text-2xl font-mono focus:outline-none focus:border-blue-500 placeholder-gray-600"
+                className="w-full p-3.5 pr-12 bg-black border border-zinc-700 rounded-lg text-white text-center tracking-[0.45em] text-2xl font-mono focus:outline-none focus:border-sky-500 placeholder-zinc-700"
               />
               <button
                 type="button"
                 onClick={() => setShowPin(!showPin)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white p-1 transition-colors"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white p-1.5 transition-colors cursor-pointer"
                 title={showPin ? 'Hide PIN' : 'Show PIN'}
               >
                 {showPin ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
               </button>
             </div>
 
-            {errorMsg && <p className="text-red-400 text-xs mb-4">{errorMsg}</p>}
+            {errorMsg && <p className="text-red-400 text-xs mb-4 font-medium">{errorMsg}</p>}
 
             <button
               type="submit"
-              className="w-full py-3 bg-white text-black font-bold rounded-lg hover:bg-gray-200 transition-colors uppercase text-sm tracking-wider"
+              className="w-full py-3.5 bg-white text-black font-black rounded-lg hover:bg-sky-400 transition-colors uppercase text-xs tracking-widest cursor-pointer"
             >
-              UNLOCK GALLERY
+              Unlock Screening Room
             </button>
           </form>
         </div>
@@ -142,131 +235,291 @@ export const ClientPortal: React.FC = () => {
     );
   }
 
-  // Handle fallback videos list
-  const videoList: VideoStream[] =
-    Array.isArray(project.videos) && project.videos.length > 0
-      ? project.videos
-      : [{ title: 'Main Stream', url: project.video_url || '' }];
-
   const currentVideo = videoList[selectedVideoIndex] || videoList[0];
   const driveEmbedUrl = currentVideo?.url ? getDriveEmbedUrl(currentVideo.url) : null;
+  const ytEmbedUrl = !driveEmbedUrl && currentVideo?.url ? getYouTubeEmbedUrl(currentVideo.url) : null;
+  const activeEmbedUrl = driveEmbedUrl || ytEmbedUrl;
+
+  const hasPrev = selectedVideoIndex > 0;
+  const hasNext = selectedVideoIndex < videoList.length - 1;
+
+  const waFeedbackText = encodeURIComponent(
+    `Hi Anthony, feedback on "${project.project_title}" — Clip ${padIndex(selectedVideoIndex + 1)} (${currentVideo?.title || 'Main Video'}): `
+  );
+  const waHref = `https://wa.me/${STUDIO_WHATSAPP_NUMBER}?text=${waFeedbackText}`;
 
   return (
-    <div className="min-h-screen bg-black text-white pt-28 pb-16 px-4 sm:px-8 max-w-5xl mx-auto">
-      {/* HEADER INFO */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-        <div>
-          <span className="text-xs font-semibold text-gray-400 tracking-widest uppercase mb-1 block">
-            {project.client_name}
-          </span>
-          <h1 className="text-2xl sm:text-4xl md:text-5xl font-black uppercase tracking-tight break-words">
-            {project.project_title}
-          </h1>
-        </div>
+    <div className="min-h-screen bg-black text-white pt-20 sm:pt-24 pb-16">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        {/* TOP PROJECT HEADER */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 mb-5 border-b border-zinc-900">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 mb-1">
+              <span className="text-[10px] font-mono font-bold text-sky-400 tracking-[0.2em] uppercase">
+                {project.client_name}
+              </span>
+              <span className="text-zinc-700">•</span>
+              <span className="text-[10px] font-mono text-zinc-500 uppercase tracking-wider">
+                {videoList.length} {videoList.length === 1 ? 'Deliverable' : 'Deliverables'}
+              </span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black uppercase tracking-tight text-white break-words leading-tight">
+              {project.project_title}
+            </h1>
+          </div>
 
-        {project.download_url && (
-          <a
-            href={project.download_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-full md:w-auto inline-flex items-center justify-center gap-2 bg-white text-black px-6 py-3 rounded-lg font-bold text-xs tracking-wider hover:bg-gray-200 transition-all shadow-lg uppercase"
-          >
-            📥 DOWNLOAD DELIVERABLES
-          </a>
-        )}
-      </div>
-
-      {/* MULTI-VIDEO SELECTION TABS */}
-      {videoList.length > 1 && (
-        <div className="flex flex-wrap gap-2 mb-6 border-b border-gray-800 pb-4">
-          {videoList.map((vid, idx) => (
-            <button
-              key={idx}
-              onClick={() => setSelectedVideoIndex(idx)}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
-                selectedVideoIndex === idx
-                  ? 'bg-white text-black shadow-md'
-                  : 'bg-gray-900 text-gray-400 border border-gray-800 hover:bg-gray-800'
-              }`}
-            >
-              {vid.title || `Video ${idx + 1}`}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* 1. MOBILE VIEW: Direct Fullscreen Trigger (Hidden on Desktop) */}
-      <div className="block md:hidden relative w-full bg-gray-900 rounded-xl overflow-hidden border border-gray-800 shadow-2xl mb-8 p-4 flex flex-col items-center justify-center min-h-[220px]">
-        {driveEmbedUrl ? (
-          <div className="w-full flex flex-col items-center justify-center gap-4 py-8">
-            <p className="text-gray-400 text-sm text-center px-4">
-              Tap below to view full-screen video with complete playback controls:
-            </p>
+          {project.download_url && (
             <a
-              href={currentVideo.url}
+              href={project.download_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 bg-blue-600 text-white px-6 py-3 rounded-lg font-bold text-sm hover:bg-blue-500 transition-all shadow-lg uppercase tracking-wider"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-white hover:bg-sky-400 text-black px-5 py-3 rounded-lg font-black text-xs tracking-wider uppercase transition-colors shrink-0"
             >
-              ▶ OPEN IN FULLSCREEN PLAYER
+              <Download className="w-4 h-4" />
+              <span>Download Deliverables</span>
             </a>
-          </div>
-        ) : currentVideo?.url ? (
-          <div className="w-full aspect-video">
-            <video
-              key={currentVideo.url}
-              controls
-              playsInline
-              className="w-full h-full object-contain block"
-            >
-              <source src={currentVideo.url} type="video/mp4" />
-              Your browser does not support playing this video directly.
-            </video>
-          </div>
-        ) : (
-          <div className="flex items-center justify-center h-full text-gray-500 text-sm p-8">
-            No valid video stream URL available for this selection.
-          </div>
-        )}
-      </div>
-
-      {/* 2. DESKTOP VIEW: Embedded Google Drive Player (Hidden on Mobile) */}
-      <div className="hidden md:block relative w-full aspect-video bg-gray-900 rounded-xl overflow-hidden border border-gray-800 shadow-2xl mb-8">
-        {driveEmbedUrl ? (
-          <iframe
-            key={driveEmbedUrl}
-            src={driveEmbedUrl}
-            title="Client Video Preview"
-            allow="autoplay; fullscreen"
-            className="w-full h-full border-0"
-          />
-        ) : currentVideo?.url ? (
-          <video
-            key={currentVideo.url}
-            controls
-            className="w-full h-full object-contain block"
-          >
-            <source src={currentVideo.url} type="video/mp4" />
-            Your browser does not support playing this video directly.
-          </video>
-        ) : (
-          <div className="flex items-center justify-center h-full text-gray-500 text-sm p-8">
-            No valid video stream URL available for this selection.
-          </div>
-        )}
-      </div>
-
-      {/* DIRECTOR NOTES SECTION */}
-      {project.director_notes && (
-        <div className="bg-gray-900/60 border border-gray-800 rounded-xl p-6">
-          <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">
-            DIRECTOR NOTES
-          </h3>
-          <p className="text-gray-200 text-sm sm:text-base leading-relaxed">
-            {project.director_notes}
-          </p>
+          )}
         </div>
-      )}
+
+        {/* MAIN SCREENING LAYOUT: STICKY PLAYER ON MOBILE, 70/30 SPLIT ON DESKTOP */}
+        <div className={`grid grid-cols-1 ${videoList.length > 1 ? 'lg:grid-cols-12' : ''} gap-6 items-start`}>
+          {/* LEFT / TOP: VIDEO PLAYER + CONTROLS */}
+          <div className={videoList.length > 1 ? 'lg:col-span-8' : 'w-full'}>
+            {/* Sticky wrapper on mobile so player stays pinned while scrolling playlist */}
+            <div className="sticky top-[68px] lg:static z-30 bg-black pb-3 lg:pb-0 -mx-4 px-4 sm:mx-0 sm:px-0">
+              <div className="relative w-full aspect-video bg-[#0A0A0A] rounded-lg overflow-hidden border border-zinc-800 shadow-2xl">
+                {activeEmbedUrl ? (
+                  <iframe
+                    key={activeEmbedUrl}
+                    src={activeEmbedUrl}
+                    title={currentVideo?.title || 'Client Video Preview'}
+                    allow="autoplay; fullscreen; picture-in-picture"
+                    allowFullScreen
+                    className="w-full h-full border-0"
+                  />
+                ) : currentVideo?.url ? (
+                  <video
+                    key={currentVideo.url}
+                    controls
+                    playsInline
+                    className="w-full h-full object-contain bg-black block"
+                  >
+                    <source src={currentVideo.url} type="video/mp4" />
+                    Your browser does not support playing this video directly.
+                  </video>
+                ) : (
+                  <div className="flex items-center justify-center h-full text-zinc-500 text-sm p-8">
+                    No valid video stream URL available for this selection.
+                  </div>
+                )}
+              </div>
+
+              {/* ONE-THUMB CONTROL BAR DIRECTLY UNDER PLAYER */}
+              <div className="mt-3 bg-[#0A0A0A] border border-zinc-800 rounded-lg p-3 sm:p-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 text-[10px] font-mono font-bold text-sky-400 uppercase tracking-widest mb-0.5">
+                      <span>NOW PLAYING</span>
+                      <span className="text-zinc-600">•</span>
+                      <span>
+                        {padIndex(selectedVideoIndex + 1)} / {padIndex(videoList.length)}
+                      </span>
+                    </div>
+                    <h2 className="text-sm sm:text-base font-bold text-white truncate">
+                      {currentVideo?.title || `Deliverable ${selectedVideoIndex + 1}`}
+                    </h2>
+                  </div>
+
+                  {/* PREV / NEXT NAVIGATION */}
+                  {videoList.length > 1 && (
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={!hasPrev}
+                        onClick={() => hasPrev && handleSelectVideo(selectedVideoIndex - 1)}
+                        className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-3.5 py-2 rounded bg-zinc-900 border border-zinc-800 text-xs font-bold text-white hover:bg-zinc-800 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                        <span>Prev</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!hasNext}
+                        onClick={() => hasNext && handleSelectVideo(selectedVideoIndex + 1)}
+                        className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-3.5 py-2 rounded bg-zinc-900 border border-zinc-800 text-xs font-bold text-white hover:bg-zinc-800 disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                      >
+                        <span>Next</span>
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* QUICK ACTIONS: SHARE CLIP, OPEN EXTERNALLY, WHATSAPP FEEDBACK */}
+                <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-zinc-900">
+                  <button
+                    type="button"
+                    onClick={() => handleCopyClipLink(selectedVideoIndex)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                  >
+                    {copiedIndex === selectedVideoIndex ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        <span className="text-emerald-400">Link Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Share2 className="w-3.5 h-3.5 text-sky-400" />
+                        <span>Share Clip</span>
+                      </>
+                    )}
+                  </button>
+
+                  {currentVideo?.url && (
+                    <a
+                      href={currentVideo.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-300 hover:text-white transition-colors"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 text-zinc-400" />
+                      <span>Open Externally</span>
+                    </a>
+                  )}
+
+                  <a
+                    href={waHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-[#0c1914] hover:bg-[#14532d] border border-emerald-900 text-[11px] font-bold text-emerald-400 transition-colors"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>Send Note / Revision</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            {/* DIRECTOR NOTES (Desktop: under player, Mobile: below playlist via order or right here) */}
+            {project.director_notes && (
+              <div className="hidden lg:block mt-6 bg-[#0A0A0A] border border-zinc-800 rounded-lg p-5">
+                <div className="flex items-center gap-2 text-[11px] font-mono font-bold text-sky-400 uppercase tracking-widest mb-2">
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Director Notes</span>
+                </div>
+                <p className="text-zinc-300 text-sm leading-relaxed whitespace-pre-line">
+                  {project.director_notes}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* RIGHT / BOTTOM: NUMBERED PLAYLIST + SEARCH */}
+          {videoList.length > 1 && (
+            <div className="lg:col-span-4 bg-[#0A0A0A] border border-zinc-800 rounded-lg overflow-hidden flex flex-col">
+              <div className="p-3.5 border-b border-zinc-800 bg-zinc-950">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[11px] font-mono font-bold text-zinc-300 uppercase tracking-widest">
+                    Playlist ({filteredVideos.length})
+                  </span>
+                  <span className="text-[10px] font-mono text-zinc-500">Tap to play</span>
+                </div>
+
+                {/* Auto-show search bar when project has more than 6 clips */}
+                {videoList.length > 6 && (
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Filter clips by name..."
+                      className="w-full pl-8 pr-3 py-2 bg-black border border-zinc-800 rounded text-xs text-white placeholder-zinc-600 focus:outline-none focus:border-sky-500"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="divide-y divide-zinc-900 lg:max-h-[540px] lg:overflow-y-auto">
+                {filteredVideos.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-zinc-500">
+                    No clips match "{searchQuery}"
+                  </div>
+                ) : (
+                  filteredVideos.map((vid) => {
+                    const isActive = vid.originalIndex === selectedVideoIndex;
+                    return (
+                      <div
+                        key={vid.originalIndex}
+                        onClick={() => handleSelectVideo(vid.originalIndex)}
+                        className={`flex items-center justify-between gap-3 px-3.5 py-3 cursor-pointer transition-colors ${
+                          isActive
+                            ? 'bg-sky-950/50 border-l-2 border-l-sky-400'
+                            : 'hover:bg-zinc-900/70 border-l-2 border-l-transparent'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            className={`text-xs font-mono font-bold shrink-0 w-6 ${
+                              isActive ? 'text-sky-400' : 'text-zinc-500'
+                            }`}
+                          >
+                            {isActive ? (
+                              <Play className="w-3.5 h-3.5 fill-sky-400 text-sky-400" />
+                            ) : (
+                              padIndex(vid.originalIndex + 1)
+                            )}
+                          </span>
+                          <div className="min-w-0">
+                            <p
+                              className={`text-xs sm:text-sm font-bold truncate ${
+                                isActive ? 'text-white' : 'text-zinc-300'
+                              }`}
+                            >
+                              {vid.title || `Deliverable ${vid.originalIndex + 1}`}
+                            </p>
+                            {isActive && (
+                              <span className="text-[9.5px] font-mono text-sky-400 uppercase tracking-wider">
+                                Playing now
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={(e) => handleCopyClipLink(vid.originalIndex, e)}
+                          title="Copy direct link to this clip"
+                          className="p-1.5 rounded text-zinc-500 hover:text-white hover:bg-zinc-800 transition-colors shrink-0 cursor-pointer"
+                        >
+                          {copiedIndex === vid.originalIndex ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-400" />
+                          ) : (
+                            <Share2 className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* DIRECTOR NOTES (Mobile placement: cleanly at the bottom) */}
+        {project.director_notes && (
+          <div className="block lg:hidden mt-6 bg-[#0A0A0A] border border-zinc-800 rounded-lg p-5">
+            <div className="flex items-center gap-2 text-[11px] font-mono font-bold text-sky-400 uppercase tracking-widest mb-2">
+              <FileText className="w-3.5 h-3.5" />
+              <span>Director Notes</span>
+            </div>
+            <p className="text-zinc-300 text-sm leading-relaxed whitespace-pre-line">
+              {project.director_notes}
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   );
 };
