@@ -20,6 +20,7 @@ export const Hero: React.FC<HeroProps> = ({ onOpenBooking }) => {
     'THE ELEVATION CHURCH',
     'SCHOOL OF MEDIA & COMMUNICATION (SMC)',
     'WHITESANDS SCHOOL',
+    'CITY 105.1 FM',
   ];
 
   useEffect(() => {
