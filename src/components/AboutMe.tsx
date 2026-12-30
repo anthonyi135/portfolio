@@ -1,135 +1,130 @@
 import { motion } from 'framer-motion';
-import { Radio, ShieldCheck, Award, Film, Aperture } from 'lucide-react';
+import { Radio, ShieldCheck, Film } from 'lucide-react';
 
 const AboutMe = () => {
   return (
     <section
       id="about"
-      className="py-24 sm:py-32 px-4 bg-black relative overflow-hidden border-t border-zinc-900"
+      className="py-24 sm:py-32 px-6 bg-[#F4F4F2] text-zinc-950 border-t border-zinc-300"
     >
-      {/* Subtle Ambient Blue Glow */}
-      <div
-        className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 w-[680px] h-[320px] rounded-full opacity-15 blur-3xl"
-        style={{ background: 'radial-gradient(circle, #0284c7 0%, transparent 70%)' }}
-      />
-
-      <div className="max-w-5xl mx-auto relative z-10">
-        {/* Section Header */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6 }}
-          className="text-center mb-14"
-        >
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-zinc-900/90 border border-zinc-800 text-[11px] font-semibold tracking-widest text-sky-400 uppercase mb-5">
-            <Award className="w-3.5 h-3.5" /> Founder &amp; Technical Director
-          </div>
-          <h2 className="text-4xl sm:text-5xl md:text-6xl font-black text-white tracking-tight mb-5">
-            Seeing Light <span className="text-sky-400">Differently.</span>
-          </h2>
-          <p className="text-base sm:text-lg text-zinc-400 max-w-2xl mx-auto leading-relaxed">
-            Five years in the video space—built on technical discipline, deliberate lighting, and zero-failure broadcast engineering.
-          </p>
-        </motion.div>
-
-        {/* Main Founder Story Card */}
-        <motion.div
-          initial={{ opacity: 0, y: 24 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ duration: 0.6, delay: 0.1 }}
-          className="bg-zinc-950 border border-zinc-800/80 rounded-2xl p-7 sm:p-10 mb-8 relative overflow-hidden"
-        >
-          <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-sky-500 via-blue-600 to-transparent" />
-
-          <div className="grid lg:grid-cols-12 gap-8 items-start">
-            {/* Left Column: Narrative */}
-            <div className="lg:col-span-8 space-y-4 text-zinc-300 text-sm sm:text-base leading-relaxed">
-              <div className="flex items-center gap-2 text-sky-400 text-xs font-bold uppercase tracking-widest mb-2">
-                <Aperture className="w-4 h-4" /> Anthony Ibuzo — Behind Tonyshotit Studios
+      <div className="max-w-7xl mx-auto">
+        {/* Top Editorial Grid: Photo + Founder Story */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start mb-20">
+          {/* Left: Real Working Photo */}
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.5 }}
+            className="lg:col-span-5"
+          >
+            <div className="bg-zinc-950 border border-zinc-900 rounded-lg overflow-hidden">
+              <div className="aspect-[4/5] w-full overflow-hidden bg-zinc-900">
+                <img
+                  src="/tony-on-set.jpg"
+                  alt="Anthony Ibuzo on set — Founder of Tonyshotit Studios"
+                  className="w-full h-full object-cover object-top"
+                />
               </div>
+              <div className="px-5 py-4 flex items-center justify-between bg-zinc-950 text-white">
+                <div>
+                  <p className="text-sm font-bold tracking-wide">Anthony Ibuzo</p>
+                  <p className="text-[11px] font-mono text-sky-400 uppercase tracking-wider mt-0.5">
+                    Founder &amp; Technical Director
+                  </p>
+                </div>
+                <span className="text-[10px] font-mono text-zinc-400 border border-zinc-800 px-2.5 py-1 rounded">
+                  LAGOS, NG
+                </span>
+              </div>
+            </div>
+          </motion.div>
 
+          {/* Right: Narrative & Metrics */}
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.5, delay: 0.1 }}
+            className="lg:col-span-7 flex flex-col justify-between"
+          >
+            <p className="font-mono text-xs font-bold tracking-[0.2em] uppercase text-sky-700 mb-4">
+              01 // ABOUT THE DIRECTOR
+            </p>
+
+            <h2 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight leading-[1.05] text-zinc-950 mb-8">
+              Seeing Light <span className="text-sky-600">Differently.</span>
+            </h2>
+
+            <div className="space-y-5 text-zinc-700 text-base sm:text-[17px] leading-relaxed mb-10">
               <p>
-                I’ve spent the last <span className="text-white font-semibold">five years</span> in the video production space, evolving from solo camera work into directing multi-camera live broadcasts, signal routing, and commercial cinematography across Lagos.
+                I’ve spent the last <strong className="text-zinc-950 font-bold">five years</strong> in the video production space, moving from solo camera work into directing multi-camera live broadcasts, signal routing, and commercial cinematography across Lagos.
               </p>
 
               <p>
-                Living with <span className="text-white font-semibold">albinism</span> has fundamentally shaped how I approach every frame. When your eyes are naturally more sensitive to light, you never take exposure, contrast, or visual clarity for granted. It forced me to become far more intentional—relying on calibrated monitoring, technical precision, and controlled lighting rather than guesswork.
+                Living with <strong className="text-zinc-950 font-bold">albinism</strong> has fundamentally shaped how I approach every frame. When your eyes are naturally more sensitive to light, you never take exposure, contrast, or visual clarity for granted. It forced me to become far more intentional—relying on calibrated monitoring, technical precision, and controlled lighting rather than guesswork.
               </p>
 
-              <p className="text-zinc-400">
-                What people often assume is a limitation became the exact edge that made me a sharper cinematographer and a calmer director in the control room. Whether I’m switching a high-stakes live broadcast or grading a commercial film, the standard never changes: clean engineering, authentic storytelling, and visuals that hold up under pressure.
+              <p>
+                What people often assume is a limitation became the exact edge that made me a sharper cinematographer and a calmer director in the control room. Whether I’m switching a high-stakes live broadcast or grading a commercial film, the standard stays the same: clean engineering, zero fluff, and visuals that hold up under pressure.
               </p>
             </div>
 
-            {/* Right Column: Quick Metrics Stack */}
-            <div className="lg:col-span-4 flex flex-col justify-between gap-4 bg-black/60 border border-zinc-900 rounded-xl p-5">
-              <div className="border-b border-zinc-900 pb-4">
-                <p className="text-3xl font-black text-white">5+ Years</p>
-                <p className="text-xs text-zinc-500 uppercase tracking-wider font-semibold mt-1">
-                  Video &amp; Broadcast Experience
-                </p>
-              </div>
-              <div className="border-b border-zinc-900 pb-4">
-                <p className="text-3xl font-black text-sky-400">Multi-Cam</p>
-                <p className="text-xs text-zinc-500 uppercase tracking-wider font-semibold mt-1">
-                  Live Switching &amp; Signal Routing
+            {/* Crisp Solid Metrics Strip */}
+            <div className="grid grid-cols-3 gap-6 pt-8 border-t border-zinc-300">
+              <div>
+                <p className="text-2xl sm:text-3xl font-black text-zinc-950">5+ Years</p>
+                <p className="text-[11px] font-mono text-zinc-600 uppercase tracking-wider mt-1">
+                  In Video &amp; Live
                 </p>
               </div>
               <div>
-                <p className="text-3xl font-black text-white">DaVinci</p>
-                <p className="text-xs text-zinc-500 uppercase tracking-wider font-semibold mt-1">
-                  Calibrated Color &amp; Post-Production
+                <p className="text-2xl sm:text-3xl font-black text-sky-600">Multi-Cam</p>
+                <p className="text-[11px] font-mono text-zinc-600 uppercase tracking-wider mt-1">
+                  Broadcast Directing
+                </p>
+              </div>
+              <div>
+                <p className="text-2xl sm:text-3xl font-black text-zinc-950">DaVinci</p>
+                <p className="text-[11px] font-mono text-zinc-600 uppercase tracking-wider mt-1">
+                  Calibrated Color
                 </p>
               </div>
             </div>
-          </div>
-        </motion.div>
-
-        {/* Two-Column Studio Capabilities */}
-        <div className="grid md:grid-cols-2 gap-6 text-zinc-400 text-sm sm:text-base leading-relaxed mb-14">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.5, delay: 0.15 }}
-            className="bg-zinc-950 p-6 sm:p-8 rounded-2xl border border-zinc-900 hover:border-zinc-800 transition-colors"
-          >
-            <h3 className="text-lg sm:text-xl font-bold text-white mb-3 flex items-center gap-2.5">
-              <Radio className="w-5 h-5 text-sky-400" /> Live Vision Mixing &amp; Directing
-            </h3>
-            <p>
-              We engineer zero-failure live broadcasts for university ceremonies, corporate symposiums, and large-scale live events. Managing multi-camera vision mixers, NDI/SDI signal distribution, ISO recordings, and multi-platform RTMP streams, we keep live transmissions rock-solid from call time to sign-off.
-            </p>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.5, delay: 0.2 }}
-            className="bg-zinc-950 p-6 sm:p-8 rounded-2xl border border-zinc-900 hover:border-zinc-800 transition-colors"
-          >
-            <h3 className="text-lg sm:text-xl font-bold text-white mb-3 flex items-center gap-2.5">
-              <Film className="w-5 h-5 text-amber-400" /> Commercial Digital Cinema
-            </h3>
-            <p>
-              Every film project is finished in DaVinci Resolve Studio with calibrated color science. From aerial perspectives to stabilized roving camera work, we deliver high-impact brand documentaries, promotional visuals, and archival coverage for organizations that care about craft.
-            </p>
           </motion.div>
         </div>
 
+        {/* Two-Column Studio Capabilities */}
+        <div className="grid md:grid-cols-2 gap-6 mb-14">
+          <div className="bg-white p-7 sm:p-9 rounded-lg border border-zinc-300">
+            <h3 className="text-lg sm:text-xl font-black text-zinc-950 mb-3 flex items-center gap-2.5">
+              <Radio className="w-5 h-5 text-sky-600" /> Live Vision Mixing &amp; Directing
+            </h3>
+            <p className="text-sm sm:text-base text-zinc-700 leading-relaxed">
+              We engineer zero-failure live broadcasts for university ceremonies, corporate symposiums, and large-scale live events. Managing multi-camera vision mixers, NDI/SDI signal distribution, ISO recordings, and multi-platform RTMP streams, we keep transmissions rock-solid from call time to sign-off.
+            </p>
+          </div>
+
+          <div className="bg-white p-7 sm:p-9 rounded-lg border border-zinc-300">
+            <h3 className="text-lg sm:text-xl font-black text-zinc-950 mb-3 flex items-center gap-2.5">
+              <Film className="w-5 h-5 text-zinc-950" /> Commercial Digital Cinema
+            </h3>
+            <p className="text-sm sm:text-base text-zinc-700 leading-relaxed">
+              Every film project is finished in DaVinci Resolve Studio with calibrated color science. From aerial perspectives to stabilized roving camera work, we deliver brand documentaries, promotional visuals, and archival coverage for organizations that care about craft.
+            </p>
+          </div>
+        </div>
+
         {/* Trust Badges Bar */}
-        <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-12 text-xs font-semibold uppercase tracking-wider text-zinc-400 border-t border-zinc-900 pt-10">
+        <div className="flex flex-wrap items-center justify-between gap-4 text-xs font-mono font-bold uppercase tracking-wider text-zinc-700 border-t border-zinc-300 pt-8">
           <span className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-400" /> CAC Registered Entity (BN: 9926513)
+            <ShieldCheck className="w-4 h-4 text-emerald-700" /> CAC Registered Entity (BN: 9926513)
           </span>
           <span className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-sky-400" /> Corporate Compliance &amp; TIN Ready
+            <span className="w-2 h-2 bg-sky-600" /> Corporate Compliance &amp; TIN Ready
           </span>
           <span className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-blue-400" /> Based in Lagos, Nigeria
+            <span className="w-2 h-2 bg-zinc-950" /> Based in Lagos, Nigeria
           </span>
         </div>
       </div>
